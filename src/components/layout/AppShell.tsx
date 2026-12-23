@@ -182,6 +182,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     setReady(true);
   }, [router]);
 
+  // Keep the group containing the active route expanded and its link highlighted.
+  useEffect(() => {
+    const activeGroup = NAV_GROUPS.find((group) =>
+      group.items.some((item) =>
+        item.href === '/today'
+          ? pathname === '/today' || pathname === '/home'
+          : pathname === item.href || pathname.startsWith(`${item.href}/`)
+      )
+    );
+    if (activeGroup) {
+      setOpenGroups((current) =>
+        current[activeGroup.id] ? current : { ...current, [activeGroup.id]: true }
+      );
+    }
+  }, [pathname]);
+
   const groups = useMemo(() => {
     return NAV_GROUPS.map((group) => ({
       ...group,
