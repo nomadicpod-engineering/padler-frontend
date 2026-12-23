@@ -296,8 +296,8 @@ export default function ShuttleCorridorsPage() {
                   </span>
                 </button>
                 {open ? (
-                  <div className="overflow-x-auto border-t border-slate-100">
-                    <table className="w-full text-sm">
+                  <div className="max-h-[26rem] overflow-auto border-t border-slate-100">
+                    <table className="w-full text-sm [&_th]:sticky [&_th]:top-0 [&_th]:bg-white [&_th]:z-10">
                       <thead>
                         <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
                           <th className="px-4 py-2">Code</th>
@@ -452,7 +452,7 @@ export default function ShuttleCorridorsPage() {
             {form.waypoints.length === 0 ? (
               <p className="text-sm text-slate-400">No waypoints yet.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
                 {form.waypoints.map((w, i) => (
                   <div key={i} className="flex items-center gap-2">
                     <input

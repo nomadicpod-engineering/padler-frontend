@@ -37,11 +37,11 @@ export function Modal({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out motion-reduce:animate-none" />
         <Dialog.Content
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-slate-200 bg-white shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 motion-reduce:animate-none',
+            'fixed left-1/2 top-1/2 z-50 flex max-h-[85vh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:zoom-out-95 motion-reduce:animate-none',
             sizes[size]
           )}
         >
-          <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
             <div>
               <Dialog.Title className="text-lg font-semibold text-slate-950">{title}</Dialog.Title>
               {description ? (
@@ -56,8 +56,10 @@ export function Modal({
               </Button>
             </Dialog.Close>
           </header>
-          <div className="px-5 py-5">{children}</div>
-          {footer ? <footer className="border-t border-slate-200 px-5 py-4">{footer}</footer> : null}
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
+          {footer ? (
+            <footer className="shrink-0 border-t border-slate-200 px-5 py-4">{footer}</footer>
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -252,7 +252,11 @@ export default function ShuttleEntitlementsPage() {
 
       {!loading && !forbidden && !error && items.length > 0 ? (
         <Card className="overflow-hidden p-0">
-          <DataTable columns={columns} data={items} />
+          <DataTable
+            columns={columns}
+            data={items}
+            className="max-h-[62vh] overflow-y-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-10"
+          />
         </Card>
       ) : null}
 

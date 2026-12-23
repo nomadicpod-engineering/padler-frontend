@@ -41,7 +41,7 @@ const num = (v: string) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const cellInput = 'h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-blue-600';
+const cellInput = 'h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-blue-600';
 
 export default function ShuttlePricingPage() {
   const [writable, setWritable] = useState(false);
@@ -220,7 +220,7 @@ export default function ShuttlePricingPage() {
                 </Button>
               ) : null}
             </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
+            <CardContent className="max-h-72 overflow-auto p-0 [&_th]:sticky [&_th]:top-0 [&_th]:bg-white [&_th]:z-10">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -305,7 +305,7 @@ export default function ShuttlePricingPage() {
                 </Button>
               ) : null}
             </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
+            <CardContent className="max-h-72 overflow-auto p-0 [&_th]:sticky [&_th]:top-0 [&_th]:bg-white [&_th]:z-10">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -379,7 +379,7 @@ export default function ShuttlePricingPage() {
                 </Button>
               ) : null}
             </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
+            <CardContent className="max-h-72 overflow-auto p-0 [&_th]:sticky [&_th]:top-0 [&_th]:bg-white [&_th]:z-10">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
