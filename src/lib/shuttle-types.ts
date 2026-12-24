@@ -82,6 +82,8 @@ export interface ShuttleCorridor {
   name: string;
   active: boolean;
   activatedOperatorCount: number;
+  origin?: string;
+  destination?: string;
   waypoints: CorridorWaypoint[];
 }
 

@@ -302,6 +302,7 @@ export default function ShuttleCorridorsPage() {
                         <tr className="border-b border-slate-100 text-left text-xs font-semibold uppercase tracking-wide text-slate-400">
                           <th className="px-4 py-2">Code</th>
                           <th className="px-4 py-2">Name</th>
+                          <th className="px-4 py-2">Route</th>
                           <th className="px-4 py-2">Waypoints</th>
                           <th className="px-4 py-2">Operators</th>
                           <th className="px-4 py-2">Status</th>
@@ -315,6 +316,11 @@ export default function ShuttleCorridorsPage() {
                               {c.code}
                             </td>
                             <td className="px-4 py-2">{c.name}</td>
+                            <td className="px-4 py-2 text-slate-600">
+                              {c.origin || c.destination
+                                ? `${c.origin ?? '—'} → ${c.destination ?? '—'}`
+                                : '—'}
+                            </td>
                             <td className="px-4 py-2 tabular-nums">{c.waypoints.length}</td>
                             <td className="px-4 py-2 tabular-nums">{c.activatedOperatorCount}</td>
                             <td className="px-4 py-2">
