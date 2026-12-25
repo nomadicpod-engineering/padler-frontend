@@ -26,6 +26,7 @@ import type {
   ShuttleCorridor
 } from '@/lib/shuttle-types';
 import { canAdminAll, type Role } from '@/lib/types';
+import { fleetVehicleTypeCode, mergeFleetVehicleBaseRows, normVehicleType } from '@/lib/vehicle-base-rows';
 import { cn, formatDateTime } from '@/lib/utils';
 
 const MODES: { value: PriceEngineMode; label: string }[] = [
@@ -51,7 +52,7 @@ const num = (v: string) => {
 
 const cellInput = 'h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm outline-none focus:border-blue-600';
 
-const normType = (t?: string | null) => (t ?? '').trim().toUpperCase();
+const normType = normVehicleType;
 
 type CapacityTab = number | 'other';
 
@@ -77,7 +78,12 @@ export default function ShuttlePricingPage() {
     setError(null);
     try {
       const data = await getShuttlePriceEngine(m);
-      setConfig({ ...emptyConfig(m), ...data });
+      const base = { ...emptyConfig(m), ...data };
+      setConfig(
+        fleetVehicles.length > 0
+          ? { ...base, vehicleBases: mergeFleetVehicleBaseRows(base.vehicleBases ?? [], fleetVehicles) }
+          : base
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load price engine');
       setConfig(emptyConfig(m));
@@ -89,6 +95,15 @@ export default function ShuttlePricingPage() {
   useEffect(() => {
     void load(mode);
   }, [mode, load]);
+
+  useEffect(() => {
+    if (fleetVehicles.length === 0) return;
+    setConfig((c) => {
+      if (!c) return c;
+      const merged = mergeFleetVehicleBaseRows(c.vehicleBases ?? [], fleetVehicles);
+      return merged === c.vehicleBases ? c : { ...c, vehicleBases: merged };
+    });
+  }, [fleetVehicles]);
 
   useEffect(() => {
     getShuttleFleetVehicles()
@@ -138,10 +153,21 @@ export default function ShuttlePricingPage() {
   const removeAt = <T,>(arr: T[], i: number) => arr.filter((_, idx) => idx !== i);
 
   // vehicleType -> distinct seat capacities observed in the active fleet
+  const syncFleetTypeRows = () => {
+    if (!config) return;
+    const merged = mergeFleetVehicleBaseRows(config.vehicleBases ?? [], fleetVehicles);
+    if (merged.length === config.vehicleBases.length) {
+      toast.message('Every fleet vehicle type already has a base row');
+      return;
+    }
+    patch({ vehicleBases: merged });
+    toast.success('Added base rows for fleet vehicle types — set amounts and save');
+  };
+
   const typeToCapacities = useMemo(() => {
     const map = new Map<string, Set<number>>();
     fleetVehicles.forEach((v) => {
-      const type = normType(v.vehicleType);
+      const type = fleetVehicleTypeCode(v);
       if (!type || !v.capacity) return;
       const set = map.get(type) ?? new Set<number>();
       set.add(v.capacity);
@@ -310,22 +336,32 @@ export default function ShuttlePricingPage() {
             <CardHeader className="flex-row items-center justify-between gap-3">
               <CardTitle>Vehicle base fares</CardTitle>
               {writable ? (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    patch({
-                      vehicleBases: [
-                        ...config.vehicleBases,
-                        { vehicleType: '', label: '', baseAmount: 0 }
-                      ]
-                    })
-                  }
-                >
-                  Add
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={syncFleetTypeRows}>
+                    Add fleet types
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      patch({
+                        vehicleBases: [
+                          ...config.vehicleBases,
+                          { vehicleType: '', label: '', baseAmount: 0 }
+                        ]
+                      })
+                    }
+                  >
+                    Custom row
+                  </Button>
+                </div>
               ) : null}
             </CardHeader>
+            <p className="px-6 pb-2 text-xs text-slate-500">
+              Match <span className="font-mono">vehicle_type</span> on fleet buses (default{' '}
+              <span className="font-mono">SEATS_&lt;capacity&gt;</span>, e.g. SEATS_21). One row per
+              type in each engine mode (Standard / Freeform).
+            </p>
             <CardContent className="space-y-3">
               {capacityTabs.length > 0 ? (
                 <div className="flex flex-wrap gap-2">
@@ -369,10 +405,11 @@ export default function ShuttlePricingPage() {
                   >
                     <input
                       className={cn(cellInput, 'w-32')}
-                      placeholder="Vehicle type"
+                      placeholder="SEATS_21"
+                      list="shuttle-vehicle-type-suggestions"
                       value={row.vehicleType}
                       disabled={!writable}
-                      onChange={(e) => setVehicleBase(index, { vehicleType: e.target.value })}
+                      onChange={(e) => setVehicleBase(index, { vehicleType: e.target.value.toUpperCase() })}
                     />
                     <input
                       className={cn(cellInput, 'min-w-40 flex-1')}
@@ -403,6 +440,15 @@ export default function ShuttlePricingPage() {
                     ) : null}
                   </div>
                 ))}
+                <datalist id="shuttle-vehicle-type-suggestions">
+                  {[...new Set(fleetVehicles.map((v) => fleetVehicleTypeCode(v)))].map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+                  <option value="BUS" />
+                  <option value="MINIBUS" />
+                  <option value="COASTER" />
+                  <option value="DEFAULT" />
+                </datalist>
                 {visibleVehicleBases.length === 0 ? (
                   <p className="py-6 text-center text-sm text-slate-400">
                     {capacityTabs.length > 0
