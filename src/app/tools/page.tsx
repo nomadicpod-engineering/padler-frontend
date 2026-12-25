@@ -7,6 +7,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 import {
   Banknote,
   Bike,
+  Bus,
   Car,
   LayoutDashboard,
   Ticket,
@@ -34,6 +35,12 @@ const hubs = [
     title: 'Npod-Auto',
     description: 'Dealers, booking confirmation, stuck payments, and withdrawals.',
     icon: Car
+  },
+  {
+    href: '/tools/shuttler',
+    title: 'Npod Shuttle',
+    description: 'Operator go-live, booking holds, payment origin shuttler/shuttle_booking.',
+    icon: Bus
   },
   {
     href: '/tools/npod',

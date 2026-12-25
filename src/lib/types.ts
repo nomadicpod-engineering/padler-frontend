@@ -208,7 +208,14 @@ export interface OnboardingJourney {
   identityProfileKind?: string;
 }
 
-export const ONBOARDING_PRODUCT_KEYS = ['classycar', 'trip-jotter', 'capslocker', 'npod', 'drift'] as const;
+export const ONBOARDING_PRODUCT_KEYS = [
+  'classycar',
+  'trip-jotter',
+  'capslocker',
+  'npod',
+  'drift',
+  'shuttler',
+] as const;
 
 export const ONBOARDING_LIFECYCLE_STATUSES = [
   'PENDING_REVIEW',

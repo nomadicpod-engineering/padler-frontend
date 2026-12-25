@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { PadlerShell } from '@/app/components/PadlerShell';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { DataTable, serialColumn } from '@/components/ui/data-table';
@@ -12,12 +11,16 @@ import { listShuttleOrganizations } from '@/lib/api/shuttle';
 import type { ShuttleOrganization } from '@/lib/shuttle-types';
 import { formatDate } from '@/lib/utils';
 
-const SERVICES = ['', 'SHUTTLE', 'BUS', 'RIDES', 'FREIGHT', 'ALL'];
+// ALL is an explicit directory request. Omitting service defaults to SHUTTLE downstream.
+const SERVICES = [
+  'ALL', 'SHUTTLE', 'RIDE', 'BUS', 'FLIGHT', 'TRAIN', 'HOTEL', 'PARCEL',
+  'CHARTER', 'FUEL', 'RENTAL', 'RELOCATION', 'INSURANCE'
+];
 
 export default function ShuttleOrganizationsPage() {
   const [items, setItems] = useState<ShuttleOrganization[]>([]);
-  const [service, setService] = useState('SHUTTLE');
-  const [appliedService, setAppliedService] = useState('SHUTTLE');
+  const [service, setService] = useState('ALL');
+  const [appliedService, setAppliedService] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
@@ -27,7 +30,7 @@ export default function ShuttleOrganizationsPage() {
     setError(null);
     setForbidden(false);
     try {
-      setItems(await listShuttleOrganizations(appliedService || undefined));
+      setItems(await listShuttleOrganizations(appliedService));
     } catch (e) {
       setItems([]);
       setError(e instanceof Error ? e.message : 'Failed to load organisations');
@@ -41,9 +44,9 @@ export default function ShuttleOrganizationsPage() {
     void load();
   }, [load]);
 
-  const columns = useMemo<DataTableColumn<ShuttleOrganization>[]>(
-    () => [
-      serialColumn<ShuttleOrganization>({ pageSize: items.length || 1 }),
+  const columns = useMemo(() => {
+    const result: DataTableColumn<ShuttleOrganization>[] = [
+      serialColumn<ShuttleOrganization>(),
       {
         header: 'Organisation',
         accessorKey: 'displayName',
@@ -61,30 +64,26 @@ export default function ShuttleOrganizationsPage() {
         header: 'Mobility profile',
         accessorKey: 'mobilityProfile',
         cell: ({ row }) => row.original.mobilityProfile ?? '—'
-      },
-      {
-        header: 'Service',
-        accessorKey: 'service',
-        cell: ({ row }) =>
-          row.original.service ? <Badge tone="info">{row.original.service}</Badge> : '—'
-      },
-      {
-        header: 'Activated',
+      }
+    ];
+    if (appliedService !== 'ALL') {
+      result.push({
+        header: `${appliedService} activated`,
         accessorKey: 'activatedAt',
         cell: ({ row }) => formatDate(row.original.activatedAt)
-      }
-    ],
-    [items.length]
-  );
+      });
+    }
+    return result;
+  }, [appliedService]);
 
   return (
     <PadlerShell>
       <PageHeader
         eyebrow="Shuttle"
         title="Organisations"
-        subtitle="Business organisations with service activation — managed in npod-business"
+        subtitle="All organisations in Npod Business. Select a service to see only organisations that have activated it."
         actions={
-          <Button variant="secondary" onClick={() => void load()}>
+          <Button variant="secondary" disabled={loading} onClick={() => void load()}>
             Refresh
           </Button>
         }
@@ -101,13 +100,13 @@ export default function ShuttleOrganizationsPage() {
             onChange={(e) => setService(e.target.value)}
           >
             {SERVICES.map((s) => (
-              <option key={s || 'all'} value={s}>
-                {s || 'All services'}
+              <option key={s} value={s}>
+                {s === 'ALL' ? 'All organisations' : s}
               </option>
             ))}
           </select>
         </label>
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" disabled={loading}>
           Apply
         </Button>
       </FilterBar>
