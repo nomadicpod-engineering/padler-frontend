@@ -6,6 +6,7 @@ import type {
   CorridorImportResult,
   CorridorWrite,
   EntitlementWrite,
+  FleetVehicleOption,
   PriceEngineConfig,
   PriceEngineMode,
   ShuttleBooking,
@@ -234,6 +235,12 @@ export function listShuttleOrganizations(service?: string) {
       params: { service: service || undefined }
     })
   );
+}
+
+// --- Fleet vehicles ---
+
+export function getShuttleFleetVehicles() {
+  return unwrap(padlerApi.get<PadlerEnvelope<FleetVehicleOption[]>>(`${BASE}/fleet-vehicles`));
 }
 
 // --- Price engine ---

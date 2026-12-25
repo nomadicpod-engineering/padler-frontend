@@ -151,6 +151,13 @@ export interface ShuttleOrganization {
   activatedAt?: string;
 }
 
+export interface FleetVehicleOption {
+  id: number;
+  name: string;
+  capacity: number;
+  vehicleType?: string;
+}
+
 export interface PriceEngineVehicleBase {
   vehicleType: string;
   label: string;
