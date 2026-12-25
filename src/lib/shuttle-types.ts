@@ -108,7 +108,7 @@ export interface CorridorWaypointWrite {
 export interface CorridorWrite {
   code: string;
   name: string;
-  zonePrefix: string;
+  zonePrefix?: string;
   zoneName?: string;
   city?: string;
   active?: boolean;

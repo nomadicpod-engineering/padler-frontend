@@ -38,8 +38,6 @@ interface WaypointForm {
 interface CorridorForm {
   code: string;
   name: string;
-  zonePrefix: string;
-  zoneName: string;
   city: string;
   active: boolean;
   waypoints: WaypointForm[];
@@ -48,8 +46,6 @@ interface CorridorForm {
 const emptyForm: CorridorForm = {
   code: '',
   name: '',
-  zonePrefix: '',
-  zoneName: '',
   city: '',
   active: true,
   waypoints: []
@@ -127,8 +123,6 @@ export default function ShuttleCorridorsPage() {
     setForm({
       code: c.code,
       name: c.name,
-      zonePrefix: '',
-      zoneName: '',
       city: '',
       active: c.active,
       waypoints: c.waypoints.map((w) => ({
@@ -147,15 +141,13 @@ export default function ShuttleCorridorsPage() {
     }));
 
   const save = async () => {
-    if (!form.code.trim() || !form.name.trim() || !form.zonePrefix.trim()) {
-      toast.warning('Code, name and zone prefix are required');
+    if (!form.code.trim() || !form.name.trim()) {
+      toast.warning('Code and name are required');
       return;
     }
     const body: CorridorWrite = {
       code: form.code.trim(),
       name: form.name.trim(),
-      zonePrefix: form.zonePrefix.trim(),
-      zoneName: form.zoneName.trim() || undefined,
       city: form.city.trim() || undefined,
       active: form.active,
       waypoints: form.waypoints
@@ -401,24 +393,7 @@ export default function ShuttleCorridorsPage() {
               />
             </label>
           </div>
-          <div className="grid grid-cols-3 gap-3">
-            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
-              Zone prefix
-              <Input
-                required
-                className="font-mono"
-                value={form.zonePrefix}
-                disabled={!!editing}
-                onChange={(e) => setForm({ ...form, zonePrefix: e.target.value })}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
-              Zone name
-              <Input
-                value={form.zoneName}
-                onChange={(e) => setForm({ ...form, zoneName: e.target.value })}
-              />
-            </label>
+          <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1 text-xs font-semibold text-slate-500">
               City
               <Input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
