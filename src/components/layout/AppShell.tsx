@@ -89,7 +89,6 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/shuttle/pricing', label: 'Pricing', icon: Tags },
       { href: '/shuttle/entitlements', label: 'Entitlements', icon: Ticket },
-      { href: '/shuttle/guest-events', label: 'Guest events', icon: Users },
       { href: '/shuttle/corridors', label: 'Corridors', icon: GitBranch },
       { href: '/shuttle/operators', label: 'Operators', icon: Bus },
       { href: '/shuttle/bookings', label: 'Bookings', icon: ClipboardList },

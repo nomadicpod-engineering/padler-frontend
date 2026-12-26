@@ -131,6 +131,7 @@ export interface ShuttleGuestEvent {
   scheduleId?: number | null;
   guestMaxSeatsPerBooking: number;
   status: string;
+  settlementMode?: string;
 }
 
 export interface ShuttleEntitlement {

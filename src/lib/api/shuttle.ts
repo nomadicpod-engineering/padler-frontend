@@ -240,8 +240,18 @@ export function listShuttleOrganizations(service?: string) {
 
 // --- Guest events ---
 
-export function listShuttleGuestEvents() {
-  return unwrap(padlerApi.get<PadlerEnvelope<ShuttleGuestEvent[]>>(`${BASE}/guest-events`));
+export function listShuttleGuestEvents(params?: {
+  organizationId?: string;
+  freeformOnly?: boolean;
+}) {
+  return unwrap(
+    padlerApi.get<PadlerEnvelope<ShuttleGuestEvent[]>>(`${BASE}/guest-events`, {
+      params: {
+        organizationId: params?.organizationId,
+        freeformOnly: params?.freeformOnly ? true : undefined
+      }
+    })
+  );
 }
 
 export function updateShuttleGuestEventMaxSeats(
