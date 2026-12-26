@@ -14,6 +14,7 @@ import type {
   ShuttleBookingFilters,
   ShuttleCorridor,
   ShuttleEntitlement,
+  ShuttleGuestEvent,
   ShuttleOperator,
   ShuttleOrganization,
   ShuttlePageResponse,
@@ -234,6 +235,24 @@ export function listShuttleOrganizations(service?: string) {
     padlerApi.get<PadlerEnvelope<ShuttleOrganization[]>>(`${BASE}/organizations`, {
       params: { service: service || undefined }
     })
+  );
+}
+
+// --- Guest events ---
+
+export function listShuttleGuestEvents() {
+  return unwrap(padlerApi.get<PadlerEnvelope<ShuttleGuestEvent[]>>(`${BASE}/guest-events`));
+}
+
+export function updateShuttleGuestEventMaxSeats(
+  fulfillmentId: number,
+  guestMaxSeatsPerBooking: number
+) {
+  return unwrap(
+    padlerApi.patch<PadlerEnvelope<ShuttleGuestEvent>>(
+      `${BASE}/guest-events/${fulfillmentId}`,
+      { guestMaxSeatsPerBooking }
+    )
   );
 }
 
