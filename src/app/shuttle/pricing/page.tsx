@@ -22,8 +22,7 @@ import type {
   PriceEngineCorridorBase,
   PriceEngineFee,
   PriceEngineMode,
-  PriceEngineVehicleBase,
-  ShuttleCorridor
+  PriceEngineVehicleBase
 } from '@/lib/shuttle-types';
 import { canAdminAll, type Role } from '@/lib/types';
 import { fleetVehicleTypeCode, mergeFleetVehicleBaseRows, normVehicleType } from '@/lib/vehicle-base-rows';
@@ -212,33 +211,71 @@ export default function ShuttlePricingPage() {
     [config, capacityTabs, activeCapacityTab, capacitiesFor]
   );
 
-  const corridorByCode = useMemo(() => {
-    const map = new Map<string, ShuttleCorridor>();
-    corridorCatalog?.zones?.forEach((z) =>
-      z.corridors?.forEach((c) => map.set(c.code, c))
-    );
-    return map;
-  }, [corridorCatalog]);
+  interface CorridorCardEntry {
+    key: string;
+    code: string;
+    name?: string;
+    origin?: string;
+    destination?: string;
+    inCatalog: boolean;
+    baseIndex: number;
+  }
 
-  const visibleCorridorBases = useMemo(() => {
+  const corridorCards = useMemo(() => {
     const q = corridorSearch.trim().toLowerCase();
-    return (config?.corridorBases ?? [])
-      .map((row, index) => ({ row, index, corridor: corridorByCode.get(row.corridorCode) }))
-      .filter(({ row, corridor }) => {
-        if (!q) return true;
-        const haystack = [
-          row.corridorCode,
-          corridor?.name,
-          corridor?.origin,
-          corridor?.destination,
-          corridor ? `${corridor.origin ?? ''} ${corridor.destination ?? ''}` : ''
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        return haystack.includes(q);
+    const indexByCode = new Map<string, number>();
+    (config?.corridorBases ?? []).forEach((row, i) => {
+      const code = row.corridorCode?.trim();
+      if (code && !indexByCode.has(code)) indexByCode.set(code, i);
+    });
+    const cards: CorridorCardEntry[] = [];
+    const catalogCodes = new Set<string>();
+    corridorCatalog?.zones?.forEach((z) =>
+      z.corridors?.forEach((c) => {
+        catalogCodes.add(c.code);
+        cards.push({
+          key: `cat:${c.code}`,
+          code: c.code,
+          name: c.name,
+          origin: c.origin,
+          destination: c.destination,
+          inCatalog: true,
+          baseIndex: indexByCode.get(c.code) ?? -1
+        });
+      })
+    );
+    (config?.corridorBases ?? []).forEach((row, i) => {
+      const code = row.corridorCode?.trim() ?? '';
+      if (code && catalogCodes.has(code) && indexByCode.get(code) === i) return;
+      cards.push({
+        key: `row:${i}`,
+        code: row.corridorCode ?? '',
+        inCatalog: false,
+        baseIndex: i
       });
-  }, [config, corridorSearch, corridorByCode]);
+    });
+    if (!q) return cards;
+    return cards.filter((c) =>
+      [c.code, c.name, c.origin, c.destination, `${c.origin ?? ''} ${c.destination ?? ''}`]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [config, corridorCatalog, corridorSearch]);
+
+  const setCorridorBaseByCode = (code: string, patch: Partial<PriceEngineCorridorBase>) =>
+    setConfig((c) => {
+      if (!c) return c;
+      const bases = [...c.corridorBases];
+      const idx = bases.findIndex((r) => (r.corridorCode ?? '').trim() === code);
+      if (idx >= 0) {
+        bases[idx] = { ...bases[idx], ...patch };
+      } else {
+        bases.push({ corridorCode: code, baseAmount: 0, ...patch });
+      }
+      return { ...c, corridorBases: bases };
+    });
 
   const capacityLabel = (caps: Set<number>) =>
     caps.size === 0 ? '—' : `${[...caps].sort((a, b) => a - b).join('/')} seats`;
@@ -485,56 +522,86 @@ export default function ShuttlePricingPage() {
                 value={corridorSearch}
                 onChange={(e) => setCorridorSearch(e.target.value)}
               />
+              {corridorCatalog === null ? (
+                <p className="text-xs text-amber-600">
+                  Corridor catalog unavailable — only configured corridor bases are shown.
+                </p>
+              ) : null}
               <div className="grid max-h-96 gap-3 overflow-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
-                {visibleCorridorBases.map(({ row, index, corridor }) => (
-                  <div
-                    key={index}
-                    className="flex flex-col rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <input
-                          className="w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 font-mono text-xs font-bold tracking-wide text-slate-800 outline-none transition hover:border-slate-200 focus:border-blue-600 focus:bg-white"
-                          value={row.corridorCode}
-                          placeholder="Corridor code"
-                          disabled={!writable}
-                          onChange={(e) => setCorridorBase(index, { corridorCode: e.target.value })}
-                        />
-                        <div className="mt-0.5 truncate px-1 text-sm text-slate-600">
-                          {corridor
-                            ? `${corridor.origin ?? '—'} → ${corridor.destination ?? '—'}`
-                            : 'Not in corridor catalog'}
+                {corridorCards.map((card) => {
+                  const row = card.baseIndex >= 0 ? config?.corridorBases[card.baseIndex] : undefined;
+                  return (
+                    <div
+                      key={card.key}
+                      className="flex flex-col rounded-xl border border-slate-200 bg-gradient-to-br from-white to-slate-50 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          {card.inCatalog ? (
+                            <div className="px-1 py-0.5 font-mono text-xs font-bold tracking-wide text-slate-800">
+                              {card.code}
+                            </div>
+                          ) : (
+                            <input
+                              className="w-full rounded-md border border-transparent bg-transparent px-1 py-0.5 font-mono text-xs font-bold tracking-wide text-slate-800 outline-none transition hover:border-slate-200 focus:border-blue-600 focus:bg-white"
+                              value={card.code}
+                              placeholder="Corridor code"
+                              disabled={!writable}
+                              onChange={(e) =>
+                                setCorridorBase(card.baseIndex, { corridorCode: e.target.value })
+                              }
+                            />
+                          )}
+                          <div className="mt-0.5 truncate px-1 text-sm text-slate-600">
+                            {card.inCatalog
+                              ? `${card.origin ?? '—'} → ${card.destination ?? '—'}`
+                              : 'Not in corridor catalog'}
+                          </div>
                         </div>
+                        {writable && row ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              patch({ corridorBases: removeAt(config.corridorBases, card.baseIndex) })
+                            }
+                          >
+                            Remove
+                          </Button>
+                        ) : null}
                       </div>
-                      {writable ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            patch({ corridorBases: removeAt(config.corridorBases, index) })
+                      <div className="mt-3 flex items-center gap-2">
+                        <span className="text-xs font-semibold text-slate-500">Base fare</span>
+                        <input
+                          type="number"
+                          className={cn(cellInput, 'w-32')}
+                          value={row ? row.baseAmount : ''}
+                          placeholder="Not set"
+                          disabled={!writable}
+                          onChange={(e) =>
+                            card.inCatalog
+                              ? setCorridorBaseByCode(card.code, {
+                                  baseAmount: num(e.target.value)
+                                })
+                              : setCorridorBase(card.baseIndex, {
+                                  baseAmount: num(e.target.value)
+                                })
                           }
-                        >
-                          Remove
-                        </Button>
-                      ) : null}
+                        />
+                        {row ? null : (
+                          <span className="text-[11px] text-slate-400">no base fare</span>
+                        )}
+                      </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-500">Base fare</span>
-                      <input
-                        type="number"
-                        className={cn(cellInput, 'w-32')}
-                        value={row.baseAmount}
-                        disabled={!writable}
-                        onChange={(e) => setCorridorBase(index, { baseAmount: num(e.target.value) })}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {visibleCorridorBases.length === 0 ? (
+                  );
+                })}
+                {corridorCards.length === 0 ? (
                   <p className="col-span-full py-6 text-center text-sm text-slate-400">
                     {corridorSearch.trim()
-                      ? 'No corridor bases match your search.'
-                      : 'No corridor bases configured.'}
+                      ? 'No corridors match your search.'
+                      : corridorCatalog === null
+                        ? 'Corridor catalog unavailable.'
+                        : 'No corridors in catalog.'}
                   </p>
                 ) : null}
               </div>
