@@ -39,6 +39,11 @@ export function canAccessWalletConfig(role: Role | string | undefined | null): b
   return role === 'BACK_OFFICE_SUPER_ADMIN';
 }
 
+/** CAP_ADMIN_ALL — Shuttle module mutations (BACK_OFFICE_SUPER_ADMIN only). */
+export function canAdminAll(role: Role | string | undefined | null): boolean {
+  return role === 'BACK_OFFICE_SUPER_ADMIN';
+}
+
 export type IncidentStatus = 'OPEN' | 'MITIGATING' | 'RESOLVED' | 'CLOSED' | string;
 export type IncidentSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | string;
 
@@ -203,7 +208,14 @@ export interface OnboardingJourney {
   identityProfileKind?: string;
 }
 
-export const ONBOARDING_PRODUCT_KEYS = ['classycar', 'trip-jotter', 'capslocker', 'npod', 'drift'] as const;
+export const ONBOARDING_PRODUCT_KEYS = [
+  'classycar',
+  'trip-jotter',
+  'capslocker',
+  'npod',
+  'drift',
+  'shuttler',
+] as const;
 
 export const ONBOARDING_LIFECYCLE_STATUSES = [
   'PENDING_REVIEW',

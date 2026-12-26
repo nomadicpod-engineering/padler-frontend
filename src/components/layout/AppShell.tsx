@@ -30,7 +30,13 @@ import {
   Wrench,
   Banknote,
   ListTodo,
-  Terminal
+  Terminal,
+  Bus,
+  Ticket,
+  GitBranch,
+  MapPin,
+  Building,
+  Tags
 } from 'lucide-react';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { clearAuthSession, getAuthSession, type AuthSession } from '@/lib/auth';
@@ -75,6 +81,19 @@ const NAV_GROUPS: NavGroup[] = [
       { href: '/cases', label: 'Cases', icon: ListTodo },
       { href: '/customers', label: 'Customers', icon: Users },
       { href: '/payments', label: 'Payments', icon: Banknote }
+    ]
+  },
+  {
+    id: 'shuttle',
+    label: 'Shuttle',
+    items: [
+      { href: '/shuttle/pricing', label: 'Pricing', icon: Tags },
+      { href: '/shuttle/entitlements', label: 'Entitlements', icon: Ticket },
+      { href: '/shuttle/corridors', label: 'Corridors', icon: GitBranch },
+      { href: '/shuttle/operators', label: 'Operators', icon: Bus },
+      { href: '/shuttle/bookings', label: 'Bookings', icon: ClipboardList },
+      { href: '/shuttle/stops', label: 'Stops', icon: MapPin },
+      { href: '/shuttle/organizations', label: 'Organisations', icon: Building }
     ]
   },
   {
@@ -162,6 +181,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     setSession(current);
     setReady(true);
   }, [router]);
+
+  // Keep the group containing the active route expanded and its link highlighted.
+  useEffect(() => {
+    const activeGroup = NAV_GROUPS.find((group) =>
+      group.items.some((item) =>
+        item.href === '/today'
+          ? pathname === '/today' || pathname === '/home'
+          : pathname === item.href || pathname.startsWith(`${item.href}/`)
+      )
+    );
+    if (activeGroup) {
+      setOpenGroups((current) =>
+        current[activeGroup.id] ? current : { ...current, [activeGroup.id]: true }
+      );
+    }
+  }, [pathname]);
 
   const groups = useMemo(() => {
     return NAV_GROUPS.map((group) => ({
