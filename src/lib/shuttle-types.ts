@@ -121,6 +121,19 @@ export interface CorridorImportResult {
   zones: number;
 }
 
+export interface ShuttleGuestEvent {
+  fulfillmentId: number;
+  organizationId: string;
+  eventName: string;
+  corridorName: string;
+  startDate?: string;
+  endDate?: string;
+  scheduleId?: number | null;
+  guestMaxSeatsPerBooking: number;
+  status: string;
+  settlementMode?: string;
+}
+
 export interface ShuttleEntitlement {
   id: number;
   organizationId: string;

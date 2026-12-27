@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { DataTableColumn } from '@/components/ui/data-table';
 import { PadlerShell } from '@/app/components/PadlerShell';
@@ -18,6 +19,7 @@ const SERVICES = [
 ];
 
 export default function ShuttleOrganizationsPage() {
+  const router = useRouter();
   const [items, setItems] = useState<ShuttleOrganization[]>([]);
   const [service, setService] = useState('ALL');
   const [appliedService, setAppliedService] = useState('ALL');
@@ -43,6 +45,15 @@ export default function ShuttleOrganizationsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openOrgEvents = useCallback(
+    (org: ShuttleOrganization) => {
+      const name = org.displayName?.trim();
+      const q = name ? `?name=${encodeURIComponent(name)}` : '';
+      router.push(`/shuttle/organizations/${encodeURIComponent(org.organizationId)}${q}`);
+    },
+    [router]
+  );
 
   const columns = useMemo(() => {
     const result: DataTableColumn<ShuttleOrganization>[] = [
@@ -73,15 +84,31 @@ export default function ShuttleOrganizationsPage() {
         cell: ({ row }) => formatDate(row.original.activatedAt)
       });
     }
+    result.push({
+      header: '',
+      id: 'freeform',
+      cell: ({ row }) => (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={(e) => {
+            e.stopPropagation();
+            openOrgEvents(row.original);
+          }}
+        >
+          Freeform events
+        </Button>
+      )
+    });
     return result;
-  }, [appliedService]);
+  }, [appliedService, openOrgEvents]);
 
   return (
     <PadlerShell>
       <PageHeader
         eyebrow="Shuttle"
         title="Organisations"
-        subtitle="All organisations in Npod Business. Select a service to see only organisations that have activated it."
+        subtitle="Click a row or Freeform events to manage guest seat limits per organisation Freeform campaign (upcoming events listed first)."
         actions={
           <Button variant="secondary" disabled={loading} onClick={() => void load()}>
             Refresh
@@ -124,6 +151,7 @@ export default function ShuttleOrganizationsPage() {
             columns={columns}
             data={items}
             className="max-h-[62vh] overflow-y-auto [&_th]:sticky [&_th]:top-0 [&_th]:z-10"
+            onRowClick={(row) => openOrgEvents(row)}
           />
         </Card>
       ) : null}
