@@ -254,6 +254,30 @@ export function listShuttleGuestEvents(params?: {
   );
 }
 
+export type ShuttleGuestEventPolicy = {
+  countryCode: string;
+  latePostponeAmount: number;
+  lateCloseAmount: number;
+  currency: string;
+  updatedAt?: string;
+};
+
+export function getShuttleGuestEventPolicy() {
+  return unwrap(
+    padlerApi.get<PadlerEnvelope<ShuttleGuestEventPolicy>>(`${BASE}/guest-events/policy`)
+  );
+}
+
+export function updateShuttleGuestEventPolicy(body: {
+  latePostponeAmount: number;
+  lateCloseAmount: number;
+  currency?: string;
+}) {
+  return unwrap(
+    padlerApi.put<PadlerEnvelope<ShuttleGuestEventPolicy>>(`${BASE}/guest-events/policy`, body)
+  );
+}
+
 export function updateShuttleGuestEventMaxSeats(
   fulfillmentId: number,
   guestMaxSeatsPerBooking: number

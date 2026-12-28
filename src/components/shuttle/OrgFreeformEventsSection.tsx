@@ -128,6 +128,12 @@ export function OrgFreeformEventsSection({ organizationId, organizationName }: P
 
   return (
     <div className="space-y-6">
+      <p className="text-sm text-slate-500">
+        Late postpone / close fees (within 24h):{' '}
+        <a href="/shuttle/guest-event-policy" className="font-medium text-indigo-600 underline">
+          Guest event policies
+        </a>
+      </p>
       {loading ? <StatePanel kind="loading" /> : null}
       {error ? <StatePanel kind="error" message={error} /> : null}
 
