@@ -73,7 +73,7 @@ export default function GuestEventPolicyPage() {
         subtitle="Late fees when an organisation postpones or closes a freeform departure within 24 hours of departure. These amounts are not added to passenger fare quotes."
       />
       {loading ? (
-        <StatePanel variant="loading" />
+        <StatePanel kind="loading" />
       ) : (
         <Card className="max-w-lg space-y-4 p-6">
           <p className="text-sm text-slate-600">
