@@ -10,8 +10,9 @@ import { DataTable, serialColumn, type DataTableColumn } from '@/components/ui/d
 import { FieldLabel, Input } from '@/components/ui/field';
 import { FilterBar, PageHeader, StatePanel } from '@/components/ui/page';
 import { cn } from '@/lib/utils';
-import { crmLookup, crmSearch, isForbiddenError } from '@/lib/api';
-import type { CaseSummary, IdentityCrosswalk } from '@/lib/types';
+import { crmLookup, crmSearch, isForbiddenError, searchParties } from '@/lib/api';
+import { buildCsv, downloadTextFile, slugForFilename } from '@/lib/csv';
+import type { CaseSummary, PartyDirectoryRow } from '@/lib/types';
 
 type Mode = 'search' | 'lookup';
 
@@ -25,11 +26,72 @@ export default function CustomersPage() {
   const [paymentRef, setPaymentRef] = useState('');
 
   const [cases, setCases] = useState<CaseSummary[]>([]);
-  const [identities, setIdentities] = useState<IdentityCrosswalk[]>([]);
+  const [parties, setParties] = useState<PartyDirectoryRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastQueryLabel, setLastQueryLabel] = useState('');
+
+  const downloadPeopleCsv = () => {
+    if (parties.length === 0) return;
+    const headers = [
+      'User id',
+      'Name',
+      'Email',
+      'Phone',
+      'Role',
+      'Role (raw)',
+      'Organisation',
+      'Match source',
+      'Health'
+    ];
+    const rows = parties.map((p) => [
+      p.userId ?? '',
+      p.displayName ?? '',
+      p.email ?? '',
+      p.phone ?? '',
+      p.roleLabel ?? '',
+      p.roleRaw ?? '',
+      p.organizationName ?? '',
+      p.matchSource ?? '',
+      p.dependencyHealth ?? ''
+    ]);
+    const stamp = slugForFilename(lastQueryLabel || q, 'people');
+    downloadTextFile(buildCsv(headers, rows), `padler-people-${stamp}.csv`);
+  };
+
+  const downloadCasesCsv = () => {
+    if (cases.length === 0) return;
+    const headers = [
+      'Case number',
+      'Subject',
+      'Status',
+      'Priority',
+      'Severity',
+      'Customer user id',
+      'Customer email',
+      'Customer name',
+      'Product',
+      'Queue',
+      'Updated at'
+    ];
+    const rows = cases.map((c) => [
+      c.caseNumber ?? '',
+      c.subject ?? '',
+      c.status ?? '',
+      c.priority ?? '',
+      c.severity ?? '',
+      c.customerUserId ?? '',
+      c.customerEmail ?? '',
+      c.customerName ?? '',
+      c.productKey ?? '',
+      c.queueKey ?? '',
+      c.updatedAt ?? ''
+    ]);
+    const stamp = slugForFilename(lastQueryLabel || q || customerUserId || email, 'cases');
+    downloadTextFile(buildCsv(headers, rows), `padler-cases-${stamp}.csv`);
+  };
 
   const runSearch = async (e: FormEvent) => {
     e.preventDefault();
@@ -39,12 +101,14 @@ export default function CustomersPage() {
     setForbidden(false);
     setSearched(true);
     try {
-      const result = await crmSearch(q.trim());
-      setCases(result.cases ?? []);
-      setIdentities(result.identities ?? []);
+      const trimmed = q.trim();
+      setLastQueryLabel(trimmed);
+      const [crm, partyResult] = await Promise.all([crmSearch(trimmed), searchParties(trimmed)]);
+      setCases(crm.cases ?? []);
+      setParties(partyResult.hits ?? []);
     } catch (err) {
       setCases([]);
-      setIdentities([]);
+      setParties([]);
       if (isForbiddenError(err)) setForbidden(true);
       else setError(err instanceof Error ? err.message : 'Search failed');
     } finally {
@@ -59,6 +123,8 @@ export default function CustomersPage() {
     setForbidden(false);
     setSearched(true);
     try {
+      const label = [email, phone, customerUserId, bookingRef, paymentRef].filter((v) => v.trim()).join(' ');
+      setLastQueryLabel(label || 'lookup');
       const rows = await crmLookup({
         email,
         phone,
@@ -67,10 +133,10 @@ export default function CustomersPage() {
         paymentRef
       });
       setCases(rows);
-      setIdentities([]);
+      setParties([]);
     } catch (err) {
       setCases([]);
-      setIdentities([]);
+      setParties([]);
       if (isForbiddenError(err)) setForbidden(true);
       else setError(err instanceof Error ? err.message : 'Lookup failed');
     } finally {
@@ -78,16 +144,28 @@ export default function CustomersPage() {
     }
   };
 
-  const empty =
-    searched && !loading && !error && !forbidden && cases.length === 0 && identities.length === 0;
+  const empty = searched && !loading && !error && !forbidden && cases.length === 0 && parties.length === 0;
 
-  const identityColumns = useMemo<DataTableColumn<IdentityCrosswalk>[]>(
+  const partyColumns = useMemo<DataTableColumn<PartyDirectoryRow>[]>(
     () => [
-      serialColumn<IdentityCrosswalk>(),
+      serialColumn<PartyDirectoryRow>(),
       {
         header: 'Name',
         accessorKey: 'displayName',
-        cell: ({ row }) => row.original.displayName ?? '—'
+        cell: ({ row }) => {
+          const uid = row.original.userId;
+          const name = row.original.displayName ?? '—';
+          return uid ? (
+            <Link
+              href={`/customers/${encodeURIComponent(uid)}`}
+              className="font-medium text-blue-700 hover:underline"
+            >
+              {name}
+            </Link>
+          ) : (
+            name
+          );
+        }
       },
       {
         header: 'Email',
@@ -95,26 +173,14 @@ export default function CustomersPage() {
         cell: ({ row }) => row.original.email ?? '—'
       },
       {
-        header: 'Phone',
-        accessorKey: 'phone',
-        cell: ({ row }) => row.original.phone ?? '—'
+        header: 'Role',
+        accessorKey: 'roleLabel',
+        cell: ({ row }) => row.original.roleLabel ?? row.original.roleRaw ?? '—'
       },
       {
-        header: 'Customer',
-        id: 'userId',
-        cell: ({ row }) => {
-          const uid = row.original.customerUserId ?? row.original.partyKey;
-          return uid ? (
-            <Link
-              href={`/customers/${encodeURIComponent(uid)}`}
-              className="font-medium text-blue-700 hover:underline"
-            >
-              {uid}
-            </Link>
-          ) : (
-            '—'
-          );
-        }
+        header: 'Organisation',
+        accessorKey: 'organizationName',
+        cell: ({ row }) => row.original.organizationName ?? '—'
       }
     ],
     []
@@ -205,16 +271,21 @@ export default function CustomersPage() {
       {error ? <StatePanel kind="error" message={error} /> : null}
       {empty ? <StatePanel kind="empty" message="No people or cases matched." /> : null}
 
-      {!loading && !forbidden && !error && identities.length > 0 ? (
+      {!loading && !forbidden && !error && parties.length > 0 ? (
         <Card className="mb-5 overflow-hidden p-0">
           <CardHeader className="px-5 pt-5">
-            <div>
-              <CardTitle>People</CardTitle>
-              <CardDescription>Open a profile to see bookings, payments, and cases.</CardDescription>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle>People</CardTitle>
+                <CardDescription>Open a profile to see bookings, payments, and cases.</CardDescription>
+              </div>
+              <Button type="button" variant="secondary" size="sm" onClick={downloadPeopleCsv}>
+                Download CSV
+              </Button>
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            <DataTable columns={identityColumns} data={identities} />
+            <DataTable columns={partyColumns} data={parties} />
           </CardContent>
         </Card>
       ) : null}
@@ -222,9 +293,14 @@ export default function CustomersPage() {
       {!loading && !forbidden && !error && cases.length > 0 ? (
         <Card className="overflow-hidden p-0">
           <CardHeader className="px-5 pt-5">
-            <div>
-              <CardTitle>{mode === 'lookup' ? 'Matched cases' : 'Related cases'}</CardTitle>
-              <CardDescription>Cases connected to this search.</CardDescription>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle>{mode === 'lookup' ? 'Matched cases' : 'Related cases'}</CardTitle>
+                <CardDescription>Cases connected to this search.</CardDescription>
+              </div>
+              <Button type="button" variant="secondary" size="sm" onClick={downloadCasesCsv}>
+                Download CSV
+              </Button>
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">

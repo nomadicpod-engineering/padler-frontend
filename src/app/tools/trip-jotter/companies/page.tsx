@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PadlerShell } from '@/app/components/PadlerShell';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { DataTable, serialColumn, type DataTableColumn } from '@/components/ui/data-table';
 import { ListSearch, PageHeader, StatePanel } from '@/components/ui/page';
 import { CompanyLogo } from '@/components/ui/company-logo';
@@ -66,7 +66,24 @@ export default function TripJotterCompaniesPage() {
       {
         header: 'Email',
         id: 'email',
-        cell: ({ row }) => row.original.email || '—'
+        cell: ({ row }) => {
+          const email = row.original.email || '—';
+          const uid = row.original.userId?.trim();
+          if (!uid || email === '—') return email;
+          return (
+            <Link
+              href={`/customers/${encodeURIComponent(uid)}`}
+              className="font-medium text-blue-700 hover:underline"
+            >
+              {email}
+            </Link>
+          );
+        }
+      },
+      {
+        header: 'Role',
+        id: 'role',
+        cell: () => <Badge tone="neutral">Transport company</Badge>
       },
       {
         header: 'KYB',

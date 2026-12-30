@@ -3,6 +3,8 @@
  */
 export {
   crmSearch,
+  searchParties,
+  getParty,
   crmLookup,
   getCustomer360,
   createCase,

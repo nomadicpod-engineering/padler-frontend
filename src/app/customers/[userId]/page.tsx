@@ -376,6 +376,16 @@ export default function Customer360Page() {
                       <dd className="mt-1 text-sm text-slate-900">{identity?.email ?? '—'}</dd>
                     </div>
                     <div>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Role</dt>
+                      <dd className="mt-1 text-sm text-slate-900">
+                        {identity?.roleLabel ?? identity?.roleRaw ?? '—'}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Organisation</dt>
+                      <dd className="mt-1 text-sm text-slate-900">{identity?.organizationName ?? '—'}</dd>
+                    </div>
+                    <div>
                       <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">Phone</dt>
                       <dd className="mt-1 text-sm text-slate-900">{identity?.phone ?? '—'}</dd>
                     </div>

@@ -409,6 +409,25 @@ export interface CrmSearchResult {
   identities?: IdentityCrosswalk[];
 }
 
+export interface PartyDirectoryRow {
+  userId?: string;
+  displayName?: string;
+  email?: string;
+  phone?: string;
+  roleRaw?: string;
+  roleLabel?: string;
+  roleSource?: string;
+  organizationName?: string;
+  partyType?: string;
+  matchSource?: string;
+  dependencyHealth?: DependencyHealth;
+}
+
+export interface PartyDirectorySearchResult {
+  query?: string;
+  hits?: PartyDirectoryRow[];
+}
+
 export interface Customer360 {
   customerUserId?: string;
   identity?: {
@@ -416,6 +435,9 @@ export interface Customer360 {
     email?: string;
     phone?: string;
     displayName?: string;
+    roleRaw?: string;
+    roleLabel?: string;
+    organizationName?: string;
     keycloakSub?: string;
     dependencyHealth?: string;
     errorCode?: string;
