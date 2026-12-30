@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { PadlerShell } from '@/app/components/PadlerShell';
@@ -63,16 +64,34 @@ export default function TripJotterCompanyUsersPage() {
     () => [
       serialColumn<UserRow>({ page, pageSize: TRIP_JOTTER_PAGE_SIZE }),
       {
-        header: 'Name / email',
+        header: 'Name',
         id: 'name',
-        cell: ({ row }) => (
-          <div>
-            <div>{String(row.original.fullName ?? row.original.name ?? row.original.email ?? '—')}</div>
-            {row.original.email ? (
-              <div className="text-xs text-slate-500">{String(row.original.email)}</div>
-            ) : null}
-          </div>
-        )
+        cell: ({ row }) => {
+          const uid =
+            row.original.userId != null ? String(row.original.userId).trim() : '';
+          const first = row.original.firstName != null ? String(row.original.firstName) : '';
+          const last = row.original.lastName != null ? String(row.original.lastName) : '';
+          const combined = [first, last].filter(Boolean).join(' ').trim();
+          const name =
+            combined ||
+            (row.original.fullName != null ? String(row.original.fullName) : '') ||
+            (row.original.name != null ? String(row.original.name) : '') ||
+            '—';
+          if (!uid) return name;
+          return (
+            <Link
+              href={`/customers/${encodeURIComponent(uid)}`}
+              className="font-medium text-blue-700 hover:underline"
+            >
+              {name}
+            </Link>
+          );
+        }
+      },
+      {
+        header: 'Email',
+        id: 'email',
+        cell: ({ row }) => (row.original.email != null ? String(row.original.email) : '—')
       },
       {
         header: 'Role',

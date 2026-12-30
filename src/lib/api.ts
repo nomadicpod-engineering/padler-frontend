@@ -29,6 +29,9 @@ import {
   AcceptInviteResult,
   KnowledgeRunbook,
   LoginTrayItem,
+  PartyDirectoryListResult,
+  PartyDirectoryRow,
+  PartyDirectorySearchResult,
   LoginTraySettings,
   OnboardingDocument,
   OnboardingJourney,
@@ -1351,6 +1354,87 @@ export async function crmSearch(q: string): Promise<CrmSearchResult> {
     };
   } catch (e) {
     throw toPadlerApiError(e, 'CRM search failed');
+  }
+}
+
+function mapPartyDirectoryRow(row: Record<string, unknown>): PartyDirectoryRow {
+  return {
+    userId: row.userId != null ? String(row.userId) : undefined,
+    displayName: row.displayName != null ? String(row.displayName) : undefined,
+    email: row.email != null ? String(row.email) : undefined,
+    phone: row.phone != null ? String(row.phone) : undefined,
+    roleRaw: row.roleRaw != null ? String(row.roleRaw) : undefined,
+    roleLabel: row.roleLabel != null ? String(row.roleLabel) : undefined,
+    roleSource: row.roleSource != null ? String(row.roleSource) : undefined,
+    organizationName: row.organizationName != null ? String(row.organizationName) : undefined,
+    partyType: row.partyType != null ? String(row.partyType) : undefined,
+    matchSource: row.matchSource != null ? String(row.matchSource) : undefined,
+    dependencyHealth:
+      row.dependencyHealth != null ? (String(row.dependencyHealth) as PartyDirectoryRow['dependencyHealth']) : undefined
+  };
+}
+
+export async function listParties(): Promise<PartyDirectoryListResult> {
+  try {
+    const { data: json } = await padlerApi.get<PadlerEnvelope<Record<string, unknown>>>(
+      '/api/v1/admin/crm/parties'
+    );
+    if (json?.success === false) {
+      throw new PadlerApiError(json?.message ?? json?.detail ?? 'Party list failed');
+    }
+    const data = (json?.data ?? {}) as Record<string, unknown>;
+    const hits = Array.isArray(data.hits)
+      ? (data.hits as Record<string, unknown>[]).map(mapPartyDirectoryRow)
+      : [];
+    return {
+      total: data.total != null ? Number(data.total) : hits.length,
+      hits,
+      dependencyHealth:
+        data.dependencyHealth != null
+          ? (String(data.dependencyHealth) as PartyDirectoryListResult['dependencyHealth'])
+          : undefined
+    };
+  } catch (e) {
+    throw toPadlerApiError(e, 'Party list failed');
+  }
+}
+
+export async function searchParties(q: string): Promise<PartyDirectorySearchResult> {
+  const query = q.trim();
+  if (!query) throw new PadlerApiError('Search query is required');
+  try {
+    const { data: json } = await padlerApi.get<PadlerEnvelope<Record<string, unknown>>>(
+      `/api/v1/admin/crm/parties/search?q=${encodeURIComponent(query)}`
+    );
+    if (json?.success === false) {
+      throw new PadlerApiError(json?.message ?? json?.detail ?? 'Party search failed');
+    }
+    const data = (json?.data ?? {}) as Record<string, unknown>;
+    return {
+      query: data.query != null ? String(data.query) : query,
+      hits: Array.isArray(data.hits)
+        ? (data.hits as Record<string, unknown>[]).map(mapPartyDirectoryRow)
+        : []
+    };
+  } catch (e) {
+    throw toPadlerApiError(e, 'Party search failed');
+  }
+}
+
+export async function getParty(userId: string): Promise<PartyDirectoryRow> {
+  const id = userId.trim();
+  if (!id) throw new PadlerApiError('User id is required');
+  try {
+    const { data: json } = await padlerApi.get<PadlerEnvelope<Record<string, unknown>>>(
+      `/api/v1/admin/crm/parties/${encodeURIComponent(id)}`
+    );
+    if (json?.success === false) {
+      throw new PadlerApiError(json?.message ?? json?.detail ?? 'Party lookup failed');
+    }
+    const data = (json?.data ?? {}) as Record<string, unknown>;
+    return mapPartyDirectoryRow(data);
+  } catch (e) {
+    throw toPadlerApiError(e, 'Party lookup failed');
   }
 }
 

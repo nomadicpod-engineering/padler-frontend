@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import { serialNumber } from '@/components/ui/data-table';
 import { FieldLabel, Input, Select } from '@/components/ui/field';
 import { FilterBar, PageHeader, Pagination, StatePanel } from '@/components/ui/page';
-import { isForbiddenError, listLoginTray, resendPadlerInvite } from '@/lib/api';
+import { getParty, isForbiddenError, listLoginTray, resendPadlerInvite } from '@/lib/api';
 import type { LoginTrayItem } from '@/lib/types';
 import { formatDateTime } from '@/lib/utils';
 import { canInviteTeam } from '@/lib/types';
@@ -63,6 +63,7 @@ export function LoginTrayView({ partyType, title, subtitle, showServiceColumn }:
   const [caseName, setCaseName] = useState('');
   const [canInvite, setCanInvite] = useState(false);
   const [resendingEmail, setResendingEmail] = useState<string | null>(null);
+  const [partyNames, setPartyNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setCanInvite(canInviteTeam(getAuthSession()?.designation));
@@ -81,10 +82,42 @@ export function LoginTrayView({ partyType, title, subtitle, showServiceColumn }:
         page,
         size: PAGE_SIZE
       });
-      setRows(result.content);
+      const content = result.content;
+      setRows(content);
       setTotal(result.totalElements);
+      if (partyType === 'CUSTOMER') {
+        const ids = [
+          ...new Set(
+            content
+              .map((row) => row.customerUserId?.trim())
+              .filter((id): id is string => Boolean(id))
+          )
+        ];
+        if (ids.length === 0) {
+          setPartyNames({});
+        } else {
+          const entries = await Promise.all(
+            ids.map(async (id) => {
+              try {
+                const party = await getParty(id);
+                return [id, party.displayName?.trim() || ''] as const;
+              } catch {
+                return [id, ''] as const;
+              }
+            })
+          );
+          const next: Record<string, string> = {};
+          for (const [id, name] of entries) {
+            if (name) next[id] = name;
+          }
+          setPartyNames(next);
+        }
+      } else {
+        setPartyNames({});
+      }
     } catch (e) {
       setRows([]);
+      setPartyNames({});
       if (isForbiddenError(e)) setForbidden(true);
       else setError(e instanceof Error ? e.message : 'Unable to load login tray');
     } finally {
@@ -102,10 +135,16 @@ export function LoginTrayView({ partyType, title, subtitle, showServiceColumn }:
     void load();
   };
 
+  const displayNameFor = (row: LoginTrayItem): string | undefined => {
+    const uid = row.customerUserId?.trim();
+    if (uid && partyNames[uid]) return partyNames[uid];
+    return undefined;
+  };
+
   const openCreateCase = (row: LoginTrayItem) => {
     setCaseEmail(row.email ?? '');
     setCaseUserId(row.customerUserId ?? row.partyKey ?? '');
-    setCaseName(row.email ?? row.partyKey ?? '');
+    setCaseName(displayNameFor(row) ?? row.email ?? row.partyKey ?? '');
     setCaseOpen(true);
   };
 
@@ -205,6 +244,9 @@ export function LoginTrayView({ partyType, title, subtitle, showServiceColumn }:
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">When</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Status</th>
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Event</th>
+                  {partyType === 'CUSTOMER' ? (
+                    <th className="whitespace-nowrap px-4 py-3 font-semibold">Name</th>
+                  ) : null}
                   <th className="whitespace-nowrap px-4 py-3 font-semibold">Email</th>
                   {showServiceColumn ? (
                     <th className="whitespace-nowrap px-4 py-3 font-semibold">Service</th>
@@ -238,13 +280,27 @@ export function LoginTrayView({ partyType, title, subtitle, showServiceColumn }:
                     <td className="px-4 py-3 align-middle text-slate-800">
                       <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs">{row.eventType ?? '—'}</code>
                     </td>
+                    {partyType === 'CUSTOMER' ? (
+                      <td className="px-4 py-3 align-middle text-slate-800">
+                        {row.customerUserId ? (
+                          <Link
+                            href={`/customers/${encodeURIComponent(row.customerUserId)}`}
+                            className="font-medium text-blue-700 hover:underline"
+                          >
+                            {displayNameFor(row) ?? '—'}
+                          </Link>
+                        ) : (
+                          displayNameFor(row) ?? '—'
+                        )}
+                      </td>
+                    ) : null}
                     <td className="px-4 py-3 align-middle text-slate-800">
                       {row.customerUserId && partyType === 'CUSTOMER' ? (
                         <Link
                           href={`/customers/${encodeURIComponent(row.customerUserId)}`}
-                          className="font-medium text-blue-700 hover:underline"
+                          className="text-slate-800 hover:underline"
                         >
-                          {row.email ?? row.customerUserId}
+                          {row.email ?? '—'}
                         </Link>
                       ) : (
                         row.email ?? '—'
