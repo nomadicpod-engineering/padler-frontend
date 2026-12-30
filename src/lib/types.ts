@@ -428,6 +428,12 @@ export interface PartyDirectorySearchResult {
   hits?: PartyDirectoryRow[];
 }
 
+export interface PartyDirectoryListResult {
+  total?: number;
+  hits?: PartyDirectoryRow[];
+  dependencyHealth?: DependencyHealth;
+}
+
 export interface Customer360 {
   customerUserId?: string;
   identity?: {

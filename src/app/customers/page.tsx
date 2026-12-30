@@ -1,23 +1,32 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { PadlerShell } from '@/app/components/PadlerShell';
 import { CaseTable } from '@/components/crm/CaseTable';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { DataTable, serialColumn, type DataTableColumn } from '@/components/ui/data-table';
 import { FieldLabel, Input } from '@/components/ui/field';
-import { FilterBar, PageHeader, StatePanel } from '@/components/ui/page';
+import { FilterBar, ListSearch, PageHeader, Pagination, StatePanel } from '@/components/ui/page';
 import { cn } from '@/lib/utils';
-import { crmLookup, crmSearch, isForbiddenError, searchParties } from '@/lib/api';
+import { crmLookup, isForbiddenError, listParties } from '@/lib/api';
 import { buildCsv, downloadTextFile, slugForFilename } from '@/lib/csv';
 import type { CaseSummary, PartyDirectoryRow } from '@/lib/types';
 
-type Mode = 'search' | 'lookup';
+type Mode = 'directory' | 'lookup';
+
+const PAGE_SIZE = 50;
+
+function matchesParty(row: PartyDirectoryRow, needle: string): boolean {
+  if (!needle) return true;
+  return [row.displayName, row.email, row.phone, row.userId, row.roleLabel, row.roleRaw, row.organizationName]
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(needle));
+}
 
 export default function CustomersPage() {
-  const [mode, setMode] = useState<Mode>('search');
+  const [mode, setMode] = useState<Mode>('directory');
   const [q, setQ] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -25,16 +34,52 @@ export default function CustomersPage() {
   const [bookingRef, setBookingRef] = useState('');
   const [paymentRef, setPaymentRef] = useState('');
 
+  const [allParties, setAllParties] = useState<PartyDirectoryRow[]>([]);
   const [cases, setCases] = useState<CaseSummary[]>([]);
-  const [parties, setParties] = useState<PartyDirectoryRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
+  const [page, setPage] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [lookupLoading, setLookupLoading] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastQueryLabel, setLastQueryLabel] = useState('');
+  const [lookupSearched, setLookupSearched] = useState(false);
+
+  const loadDirectory = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    setForbidden(false);
+    try {
+      const result = await listParties();
+      setAllParties(result.hits ?? []);
+    } catch (err) {
+      setAllParties([]);
+      if (isForbiddenError(err)) setForbidden(true);
+      else setError(err instanceof Error ? err.message : 'Unable to load customers');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDirectory();
+  }, [loadDirectory]);
+
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return allParties.filter((row) => matchesParty(row, needle));
+  }, [allParties, q]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageRows = useMemo(() => {
+    const start = page * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, page]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [q]);
 
   const downloadPeopleCsv = () => {
-    if (parties.length === 0) return;
+    if (filtered.length === 0) return;
     const headers = [
       'User id',
       'Name',
@@ -46,7 +91,7 @@ export default function CustomersPage() {
       'Match source',
       'Health'
     ];
-    const rows = parties.map((p) => [
+    const rows = filtered.map((p) => [
       p.userId ?? '',
       p.displayName ?? '',
       p.email ?? '',
@@ -57,8 +102,8 @@ export default function CustomersPage() {
       p.matchSource ?? '',
       p.dependencyHealth ?? ''
     ]);
-    const stamp = slugForFilename(lastQueryLabel || q, 'people');
-    downloadTextFile(buildCsv(headers, rows), `padler-people-${stamp}.csv`);
+    const stamp = slugForFilename(q || 'all-customers', 'customers');
+    downloadTextFile(buildCsv(headers, rows), `padler-customers-${stamp}.csv`);
   };
 
   const downloadCasesCsv = () => {
@@ -89,42 +134,17 @@ export default function CustomersPage() {
       c.queueKey ?? '',
       c.updatedAt ?? ''
     ]);
-    const stamp = slugForFilename(lastQueryLabel || q || customerUserId || email, 'cases');
+    const stamp = slugForFilename(customerUserId || email || 'lookup', 'cases');
     downloadTextFile(buildCsv(headers, rows), `padler-cases-${stamp}.csv`);
-  };
-
-  const runSearch = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!q.trim()) return;
-    setLoading(true);
-    setError(null);
-    setForbidden(false);
-    setSearched(true);
-    try {
-      const trimmed = q.trim();
-      setLastQueryLabel(trimmed);
-      const [crm, partyResult] = await Promise.all([crmSearch(trimmed), searchParties(trimmed)]);
-      setCases(crm.cases ?? []);
-      setParties(partyResult.hits ?? []);
-    } catch (err) {
-      setCases([]);
-      setParties([]);
-      if (isForbiddenError(err)) setForbidden(true);
-      else setError(err instanceof Error ? err.message : 'Search failed');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const runLookup = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setLookupLoading(true);
     setError(null);
     setForbidden(false);
-    setSearched(true);
+    setLookupSearched(true);
     try {
-      const label = [email, phone, customerUserId, bookingRef, paymentRef].filter((v) => v.trim()).join(' ');
-      setLastQueryLabel(label || 'lookup');
       const rows = await crmLookup({
         email,
         phone,
@@ -133,22 +153,18 @@ export default function CustomersPage() {
         paymentRef
       });
       setCases(rows);
-      setParties([]);
     } catch (err) {
       setCases([]);
-      setParties([]);
       if (isForbiddenError(err)) setForbidden(true);
       else setError(err instanceof Error ? err.message : 'Lookup failed');
     } finally {
-      setLoading(false);
+      setLookupLoading(false);
     }
   };
 
-  const empty = searched && !loading && !error && !forbidden && cases.length === 0 && parties.length === 0;
-
   const partyColumns = useMemo<DataTableColumn<PartyDirectoryRow>[]>(
     () => [
-      serialColumn<PartyDirectoryRow>(),
+      serialColumn<PartyDirectoryRow>({ page, pageSize: PAGE_SIZE }),
       {
         header: 'Name',
         accessorKey: 'displayName',
@@ -173,6 +189,11 @@ export default function CustomersPage() {
         cell: ({ row }) => row.original.email ?? '—'
       },
       {
+        header: 'Phone',
+        accessorKey: 'phone',
+        cell: ({ row }) => row.original.phone ?? '—'
+      },
+      {
         header: 'Role',
         accessorKey: 'roleLabel',
         cell: ({ row }) => row.original.roleLabel ?? row.original.roleRaw ?? '—'
@@ -183,15 +204,33 @@ export default function CustomersPage() {
         cell: ({ row }) => row.original.organizationName ?? '—'
       }
     ],
-    []
+    [page]
   );
+
+  const busy = mode === 'directory' ? loading : lookupLoading;
 
   return (
     <PadlerShell>
       <PageHeader
         eyebrow="Care"
         title="Customers"
-        subtitle="Find a person by name, contact details, booking, or payment"
+        subtitle="All people and operators. Filter the table, then download it as CSV."
+        actions={
+          <>
+            <Button type="button" variant="secondary" size="sm" onClick={() => void loadDirectory()} disabled={loading}>
+              Refresh
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={downloadPeopleCsv}
+              disabled={filtered.length === 0}
+            >
+              Download CSV
+            </Button>
+          </>
+        }
       />
 
       <div
@@ -201,7 +240,7 @@ export default function CustomersPage() {
       >
         {(
           [
-            { id: 'search', label: 'Quick search' },
+            { id: 'directory', label: 'All customers' },
             { id: 'lookup', label: 'Exact lookup' }
           ] as const
         ).map((tab) => (
@@ -223,21 +262,13 @@ export default function CustomersPage() {
         ))}
       </div>
 
-      {mode === 'search' ? (
-        <FilterBar onSubmit={runSearch}>
-          <FieldLabel className="min-w-[240px] flex-1">
-            Search
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Email, phone, name, user id…"
-              required
-            />
-          </FieldLabel>
-          <Button type="submit" variant="primary" disabled={loading}>
-            Search
-          </Button>
-        </FilterBar>
+      {mode === 'directory' ? (
+        <ListSearch
+          value={q}
+          onChange={setQ}
+          placeholder="Filter by name, email, phone, user id, role, organisation"
+          hint={`${filtered.length} of ${allParties.length}`}
+        />
       ) : (
         <FilterBar onSubmit={runLookup} className="items-end">
           <FieldLabel className="min-w-[160px]">
@@ -260,24 +291,33 @@ export default function CustomersPage() {
             Payment ref
             <Input value={paymentRef} onChange={(e) => setPaymentRef(e.target.value)} />
           </FieldLabel>
-          <Button type="submit" variant="primary" disabled={loading}>
+          <Button type="submit" variant="primary" disabled={lookupLoading}>
             Lookup
           </Button>
         </FilterBar>
       )}
 
-      {loading ? <StatePanel kind="loading" /> : null}
+      {busy ? <StatePanel kind="loading" /> : null}
       {forbidden ? <StatePanel kind="forbidden" /> : null}
       {error ? <StatePanel kind="error" message={error} /> : null}
-      {empty ? <StatePanel kind="empty" message="No people or cases matched." /> : null}
 
-      {!loading && !forbidden && !error && parties.length > 0 ? (
+      {mode === 'directory' && !loading && !forbidden && !error && filtered.length === 0 ? (
+        <StatePanel
+          kind="empty"
+          message={allParties.length === 0 ? 'No customers returned.' : 'No customers match this filter.'}
+        />
+      ) : null}
+
+      {mode === 'directory' && !loading && !forbidden && !error && filtered.length > 0 ? (
         <Card className="mb-5 overflow-hidden p-0">
           <CardHeader className="px-5 pt-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <CardTitle>People</CardTitle>
-                <CardDescription>Open a profile to see bookings, payments, and cases.</CardDescription>
+                <CardTitle>Customers</CardTitle>
+                <CardDescription>
+                  {filtered.length} row{filtered.length === 1 ? '' : 's'}. Download CSV exports every filtered row,
+                  not just this page.
+                </CardDescription>
               </div>
               <Button type="button" variant="secondary" size="sm" onClick={downloadPeopleCsv}>
                 Download CSV
@@ -285,18 +325,25 @@ export default function CustomersPage() {
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            <DataTable columns={partyColumns} data={parties} />
+            <DataTable columns={partyColumns} data={pageRows} />
+            <div className="border-t border-slate-100 px-5 py-3">
+              <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+            </div>
           </CardContent>
         </Card>
       ) : null}
 
-      {!loading && !forbidden && !error && cases.length > 0 ? (
+      {mode === 'lookup' && lookupSearched && !lookupLoading && !forbidden && !error && cases.length === 0 ? (
+        <StatePanel kind="empty" message="No cases matched." />
+      ) : null}
+
+      {mode === 'lookup' && !lookupLoading && !forbidden && !error && cases.length > 0 ? (
         <Card className="overflow-hidden p-0">
           <CardHeader className="px-5 pt-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <CardTitle>{mode === 'lookup' ? 'Matched cases' : 'Related cases'}</CardTitle>
-                <CardDescription>Cases connected to this search.</CardDescription>
+                <CardTitle>Matched cases</CardTitle>
+                <CardDescription>Cases connected to this lookup.</CardDescription>
               </div>
               <Button type="button" variant="secondary" size="sm" onClick={downloadCasesCsv}>
                 Download CSV
@@ -305,7 +352,7 @@ export default function CustomersPage() {
           </CardHeader>
           <CardContent className="px-0 pb-0">
             <CaseTable rows={cases} />
-            {mode === 'lookup' && cases[0]?.customerUserId ? (
+            {cases[0]?.customerUserId ? (
               <p className="border-t border-slate-100 px-5 py-3 text-sm">
                 <Link
                   href={`/customers/${encodeURIComponent(cases[0].customerUserId)}`}
@@ -317,14 +364,6 @@ export default function CustomersPage() {
             ) : null}
           </CardContent>
         </Card>
-      ) : null}
-
-      {!searched && !loading ? (
-        <StatePanel
-          kind="empty"
-          title="Find a customer"
-          message="Search by contact details, then open their profile."
-        />
       ) : null}
     </PadlerShell>
   );

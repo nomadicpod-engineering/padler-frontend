@@ -29,6 +29,7 @@ import {
   AcceptInviteResult,
   KnowledgeRunbook,
   LoginTrayItem,
+  PartyDirectoryListResult,
   PartyDirectoryRow,
   PartyDirectorySearchResult,
   LoginTraySettings,
@@ -1371,6 +1372,31 @@ function mapPartyDirectoryRow(row: Record<string, unknown>): PartyDirectoryRow {
     dependencyHealth:
       row.dependencyHealth != null ? (String(row.dependencyHealth) as PartyDirectoryRow['dependencyHealth']) : undefined
   };
+}
+
+export async function listParties(): Promise<PartyDirectoryListResult> {
+  try {
+    const { data: json } = await padlerApi.get<PadlerEnvelope<Record<string, unknown>>>(
+      '/api/v1/admin/crm/parties'
+    );
+    if (json?.success === false) {
+      throw new PadlerApiError(json?.message ?? json?.detail ?? 'Party list failed');
+    }
+    const data = (json?.data ?? {}) as Record<string, unknown>;
+    const hits = Array.isArray(data.hits)
+      ? (data.hits as Record<string, unknown>[]).map(mapPartyDirectoryRow)
+      : [];
+    return {
+      total: data.total != null ? Number(data.total) : hits.length,
+      hits,
+      dependencyHealth:
+        data.dependencyHealth != null
+          ? (String(data.dependencyHealth) as PartyDirectoryListResult['dependencyHealth'])
+          : undefined
+    };
+  } catch (e) {
+    throw toPadlerApiError(e, 'Party list failed');
+  }
 }
 
 export async function searchParties(q: string): Promise<PartyDirectorySearchResult> {
