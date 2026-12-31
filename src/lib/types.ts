@@ -420,6 +420,8 @@ export interface PartyDirectoryRow {
   organizationName?: string;
   partyType?: string;
   matchSource?: string;
+  bookingSources?: string[];
+  servicesUsed?: string[];
   dependencyHealth?: DependencyHealth;
 }
 
@@ -431,8 +433,21 @@ export interface PartyDirectorySearchResult {
 export interface PartyDirectoryListResult {
   total?: number;
   hits?: PartyDirectoryRow[];
+  page?: number;
+  size?: number;
+  totalPages?: number;
+  first?: boolean;
+  last?: boolean;
+  directorySyncedAt?: string;
   dependencyHealth?: DependencyHealth;
 }
+
+export type ListPartiesParams = {
+  page?: number;
+  size?: number;
+  q?: string;
+  refresh?: boolean;
+};
 
 export interface Customer360 {
   customerUserId?: string;

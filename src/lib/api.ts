@@ -29,6 +29,7 @@ import {
   AcceptInviteResult,
   KnowledgeRunbook,
   LoginTrayItem,
+  ListPartiesParams,
   PartyDirectoryListResult,
   PartyDirectoryRow,
   PartyDirectorySearchResult,
@@ -1369,15 +1370,26 @@ function mapPartyDirectoryRow(row: Record<string, unknown>): PartyDirectoryRow {
     organizationName: row.organizationName != null ? String(row.organizationName) : undefined,
     partyType: row.partyType != null ? String(row.partyType) : undefined,
     matchSource: row.matchSource != null ? String(row.matchSource) : undefined,
+    bookingSources: Array.isArray(row.bookingSources)
+      ? (row.bookingSources as unknown[]).map((s) => String(s))
+      : undefined,
+    servicesUsed: Array.isArray(row.servicesUsed)
+      ? (row.servicesUsed as unknown[]).map((s) => String(s))
+      : undefined,
     dependencyHealth:
       row.dependencyHealth != null ? (String(row.dependencyHealth) as PartyDirectoryRow['dependencyHealth']) : undefined
   };
 }
 
-export async function listParties(): Promise<PartyDirectoryListResult> {
+export async function listParties(params: ListPartiesParams = {}): Promise<PartyDirectoryListResult> {
+  const page = params.page ?? 0;
+  const size = params.size ?? 50;
+  const qs = new URLSearchParams({ page: String(page), size: String(size) });
+  if (params.q?.trim()) qs.set('q', params.q.trim());
+  if (params.refresh) qs.set('refresh', 'true');
   try {
     const { data: json } = await padlerApi.get<PadlerEnvelope<Record<string, unknown>>>(
-      '/api/v1/admin/crm/parties'
+      `/api/v1/admin/crm/parties?${qs.toString()}`
     );
     if (json?.success === false) {
       throw new PadlerApiError(json?.message ?? json?.detail ?? 'Party list failed');
@@ -1389,6 +1401,13 @@ export async function listParties(): Promise<PartyDirectoryListResult> {
     return {
       total: data.total != null ? Number(data.total) : hits.length,
       hits,
+      page: typeof data.page === 'number' ? data.page : page,
+      size: typeof data.size === 'number' ? data.size : size,
+      totalPages: typeof data.totalPages === 'number' ? data.totalPages : 1,
+      first: typeof data.first === 'boolean' ? data.first : page === 0,
+      last: typeof data.last === 'boolean' ? data.last : true,
+      directorySyncedAt:
+        data.directorySyncedAt != null ? String(data.directorySyncedAt) : undefined,
       dependencyHealth:
         data.dependencyHealth != null
           ? (String(data.dependencyHealth) as PartyDirectoryListResult['dependencyHealth'])

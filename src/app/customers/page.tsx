@@ -18,13 +18,6 @@ type Mode = 'directory' | 'lookup';
 
 const PAGE_SIZE = 50;
 
-function matchesParty(row: PartyDirectoryRow, needle: string): boolean {
-  if (!needle) return true;
-  return [row.displayName, row.email, row.phone, row.userId, row.roleLabel, row.roleRaw, row.organizationName]
-    .filter(Boolean)
-    .some((value) => String(value).toLowerCase().includes(needle));
-}
-
 export default function CustomersPage() {
   const [mode, setMode] = useState<Mode>('directory');
   const [q, setQ] = useState('');
@@ -34,7 +27,11 @@ export default function CustomersPage() {
   const [bookingRef, setBookingRef] = useState('');
   const [paymentRef, setPaymentRef] = useState('');
 
-  const [allParties, setAllParties] = useState<PartyDirectoryRow[]>([]);
+  const [pageParties, setPageParties] = useState<PartyDirectoryRow[]>([]);
+  const [totalCustomers, setTotalCustomers] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [directorySyncedAt, setDirectorySyncedAt] = useState<string | null>(null);
+  const [debouncedQ, setDebouncedQ] = useState('');
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -43,43 +40,64 @@ export default function CustomersPage() {
   const [error, setError] = useState<string | null>(null);
   const [lookupSearched, setLookupSearched] = useState(false);
 
-  const loadDirectory = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setForbidden(false);
-    try {
-      const result = await listParties();
-      setAllParties(result.hits ?? []);
-    } catch (err) {
-      setAllParties([]);
-      if (isForbiddenError(err)) setForbidden(true);
-      else setError(err instanceof Error ? err.message : 'Unable to load customers');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadDirectory();
-  }, [loadDirectory]);
-
-  const filtered = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return allParties.filter((row) => matchesParty(row, needle));
-  }, [allParties, q]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageRows = useMemo(() => {
-    const start = page * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
+    const timer = window.setTimeout(() => setDebouncedQ(q.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [q]);
 
   useEffect(() => {
     setPage(0);
-  }, [q]);
+  }, [debouncedQ]);
 
-  const downloadPeopleCsv = () => {
-    if (filtered.length === 0) return;
+  const loadDirectory = useCallback(
+    async (targetPage: number, query: string, refresh = false) => {
+      setLoading(true);
+      setError(null);
+      setForbidden(false);
+      try {
+        const result = await listParties({
+          page: targetPage,
+          size: PAGE_SIZE,
+          q: query || undefined,
+          refresh
+        });
+        setPageParties(result.hits ?? []);
+        setTotalCustomers(result.total ?? 0);
+        setTotalPages(Math.max(1, result.totalPages ?? 1));
+        setDirectorySyncedAt(result.directorySyncedAt ?? null);
+      } catch (err) {
+        setPageParties([]);
+        setTotalCustomers(0);
+        setTotalPages(1);
+        if (isForbiddenError(err)) setForbidden(true);
+        else setError(err instanceof Error ? err.message : 'Unable to load customers');
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    void loadDirectory(page, debouncedQ, false);
+  }, [page, debouncedQ, loadDirectory]);
+
+  const downloadPeopleCsv = async () => {
+    if (totalCustomers === 0) return;
+    const collected: PartyDirectoryRow[] = [];
+    let csvPage = 0;
+    let last = false;
+    while (!last && csvPage < 200) {
+      const chunk = await listParties({
+        page: csvPage,
+        size: 100,
+        q: debouncedQ || undefined
+      });
+      collected.push(...(chunk.hits ?? []));
+      last = chunk.last ?? true;
+      csvPage += 1;
+    }
+    if (collected.length === 0) return;
     const headers = [
       'User id',
       'Name',
@@ -89,9 +107,10 @@ export default function CustomersPage() {
       'Role (raw)',
       'Organisation',
       'Match source',
+      'Services',
       'Health'
     ];
-    const rows = filtered.map((p) => [
+    const rows = collected.map((p) => [
       p.userId ?? '',
       p.displayName ?? '',
       p.email ?? '',
@@ -100,9 +119,10 @@ export default function CustomersPage() {
       p.roleRaw ?? '',
       p.organizationName ?? '',
       p.matchSource ?? '',
+      p.servicesUsed?.join('; ') ?? '',
       p.dependencyHealth ?? ''
     ]);
-    const stamp = slugForFilename(q || 'all-customers', 'customers');
+    const stamp = slugForFilename(debouncedQ || 'all-customers', 'customers');
     downloadTextFile(buildCsv(headers, rows), `padler-customers-${stamp}.csv`);
   };
 
@@ -202,6 +222,15 @@ export default function CustomersPage() {
         header: 'Organisation',
         accessorKey: 'organizationName',
         cell: ({ row }) => row.original.organizationName ?? '—'
+      },
+      {
+        header: 'Services',
+        accessorKey: 'servicesUsed',
+        cell: ({ row }) => {
+          const services = row.original.servicesUsed;
+          if (!services?.length) return '—';
+          return services.join(', ');
+        }
       }
     ],
     [page]
@@ -214,18 +243,24 @@ export default function CustomersPage() {
       <PageHeader
         eyebrow="Care"
         title="Customers"
-        subtitle="All people and operators. Filter the table, then download it as CSV."
+        subtitle="Registered accounts, operators, and unique people from Trip Jotter and other product bookings."
         actions={
           <>
-            <Button type="button" variant="secondary" size="sm" onClick={() => void loadDirectory()} disabled={loading}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadDirectory(page, debouncedQ, true)}
+              disabled={loading}
+            >
               Refresh
             </Button>
             <Button
               type="button"
               variant="primary"
               size="sm"
-              onClick={downloadPeopleCsv}
-              disabled={filtered.length === 0}
+              onClick={() => void downloadPeopleCsv()}
+              disabled={totalCustomers === 0 || loading}
             >
               Download CSV
             </Button>
@@ -266,8 +301,12 @@ export default function CustomersPage() {
         <ListSearch
           value={q}
           onChange={setQ}
-          placeholder="Filter by name, email, phone, user id, role, organisation"
-          hint={`${filtered.length} of ${allParties.length}`}
+          placeholder="Filter by name, email, phone, user id, role, organisation, service"
+          hint={
+            directorySyncedAt
+              ? `${totalCustomers} customers · index ${directorySyncedAt.slice(0, 16).replace('T', ' ')}`
+              : `${totalCustomers} customers`
+          }
         />
       ) : (
         <FilterBar onSubmit={runLookup} className="items-end">
@@ -301,21 +340,25 @@ export default function CustomersPage() {
       {forbidden ? <StatePanel kind="forbidden" /> : null}
       {error ? <StatePanel kind="error" message={error} /> : null}
 
-      {mode === 'directory' && !loading && !forbidden && !error && filtered.length === 0 ? (
+      {mode === 'directory' && !loading && !forbidden && !error && pageParties.length === 0 ? (
         <StatePanel
           kind="empty"
-          message={allParties.length === 0 ? 'No customers returned.' : 'No customers match this filter.'}
+          message={
+            totalCustomers === 0 && !debouncedQ
+              ? 'No customers returned.'
+              : 'No customers match this filter.'
+          }
         />
       ) : null}
 
-      {mode === 'directory' && !loading && !forbidden && !error && filtered.length > 0 ? (
+      {mode === 'directory' && !loading && !forbidden && !error && pageParties.length > 0 ? (
         <Card className="mb-5 overflow-hidden p-0">
           <CardHeader className="px-5 pt-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle>Customers</CardTitle>
                 <CardDescription>
-                  {filtered.length} row{filtered.length === 1 ? '' : 's'}. Download CSV exports every filtered row,
+                  {totalCustomers} row{totalCustomers === 1 ? '' : 's'}. Download CSV exports every matching row,
                   not just this page.
                 </CardDescription>
               </div>
@@ -325,7 +368,7 @@ export default function CustomersPage() {
             </div>
           </CardHeader>
           <CardContent className="px-0 pb-0">
-            <DataTable columns={partyColumns} data={pageRows} />
+            <DataTable columns={partyColumns} data={pageParties} />
             <div className="border-t border-slate-100 px-5 py-3">
               <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
             </div>

@@ -7,6 +7,7 @@ const PRODUCT_LABELS: Record<string, string> = {
   npod: 'Npod',
   capslocker: 'Identity',
   identity: 'Identity',
+  shuttler: 'Shuttle',
   padler: 'Padler'
 };
 
